@@ -109,27 +109,40 @@ def _ors_routes(origin, destination):
     except Exception:
         pass
 
-    # Fallback: base route + two waypoint variants
+    # Fallback: base route + two perpendicular waypoint variants
     base = _ors_single([[origin["lon"], origin["lat"]], [destination["lon"], destination["lat"]]])
     routes = []
     if base:
         base["id"] = "route-1"
         routes.append(base)
-    # midpoint offsets
     mid_lat = (origin["lat"] + destination["lat"]) / 2
     mid_lon = (origin["lon"] + destination["lon"]) / 2
-    for off in (0.8, -0.8):
-        wp = [mid_lat + off, mid_lon + off]
+    dlat = destination["lat"] - origin["lat"]
+    dlon = destination["lon"] - origin["lon"]
+    length = math.hypot(dlat, dlon) or 1.0
+    # perpendicular unit vector in degrees
+    perp_lat = -dlon / length
+    perp_lon = dlat / length
+    # scale offset modestly (roughly 45-80 miles) and clamp so it stays on land-ish
+    mag = max(0.35, min(1.2, length * 0.12))
+    seen = set()
+    for frac, factor in ((0.5, 1.0), (0.35, -0.85)):
+        base_lat = origin["lat"] + dlat * frac
+        base_lon = origin["lon"] + dlon * frac
+        wp_lat = base_lat + perp_lat * mag * factor
+        wp_lon = base_lon + perp_lon * mag * factor / max(math.cos(math.radians(base_lat)), 0.2)
         try:
-            v = _ors_single([[origin["lon"], origin["lat"]], [wp[1], wp[0]], [destination["lon"], destination["lat"]]])
+            v = _ors_single([[origin["lon"], origin["lat"]], [wp_lon, wp_lat], [destination["lon"], destination["lat"]]])
             if v:
-                v["id"] = f"route-{len(routes)+1}"
-                routes.append(v)
+                key = (round(v["distance_m"]), round(v["duration_s"]))
+                if key not in seen:
+                    seen.add(key)
+                    v["id"] = f"route-{len(routes)+1}"
+                    routes.append(v)
         except Exception:
             continue
     if not routes and base:
         routes = [base]
-    # pad
     while len(routes) < 3 and routes:
         dup = dict(routes[-1])
         dup["id"] = f"route-{len(routes)+1}"
