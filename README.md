@@ -3,7 +3,7 @@
 React + Django app that recommends the safest truck route based on weather, load weight, and travel time.
 
 ## Live demo
-- Hosted: (add link)
+- Hosted: https://weather.codeforges.tech
 - Loom walkthrough: (add link)
 
 ## Features
